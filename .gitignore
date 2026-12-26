@@ -1,0 +1,8 @@
+.idea/
+__pycache__/
+
+/schemtools/
+*.pyz
+*.nbt
+*_bom.txt
+*.png

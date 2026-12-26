@@ -1,0 +1,109 @@
+name: Build SchemTools
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & Verify (.pyz)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Compile-check source files
+        run: python -m compileall -q src
+
+      - name: Build schemtools.pyz
+        run: |
+          python - <<'EOF'
+          import pathlib
+          import zipapp
+
+          def include(path: pathlib.Path) -> bool:
+              return (
+                  "__pycache__" not in path.parts
+                  and path.suffix != ".pyc"
+              )
+
+          zipapp.create_archive(
+              "src",
+              target="schemtools.pyz",
+              interpreter="/usr/bin/env python3",
+              filter=include,
+              compressed=True,
+          )
+          EOF
+
+      - name: Smoke-test built archive
+        env:
+          PYTHONPATH: schemtools.pyz
+        run: |
+          python - <<'EOF'
+          from importlib.resources import files
+          import common
+          import config
+          from schematic import Schematic, bom, image, replace, split, tile
+          import ui
+
+          for name in (
+              "air_placeholders.csv",
+              "item_holders_ids.csv",
+              "map_colors.csv",
+              "map_transparent.csv",
+              "replacements.csv",
+          ):
+              assert files("config").joinpath("default", name).read_text(encoding="utf-8").strip(), f"Empty default CSV: {name}"
+
+          print(f"Successfully imported SchemTools {common.VERSION} and verified default CSVs from schemtools.pyz")
+          EOF
+
+      - name: Upload schemtools.pyz artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: schemtools-pyz
+          path: schemtools.pyz
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download schemtools.pyz artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: schemtools-pyz
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" schemtools.pyz --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" schemtools.pyz --generate-notes
+          fi

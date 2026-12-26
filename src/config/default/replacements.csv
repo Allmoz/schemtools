@@ -1,0 +1,5 @@
+# Find a pattern in a block ID and replace it with a string given a chance; both need to have the same possible states
+# [pattern, replace, chance]
+"phyllite", "marble", 0.33333
+"phyllite", "slate", 0.5
+"phyllite", "basalt", 1.0

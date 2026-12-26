@@ -1,0 +1,6 @@
+# Regex patterns for block IDs treated as transparent when generating map images
+# [pattern]
+"minecraft:air"
+"minecraft:cave_air"
+"minecraft:void_air"
+"rock/loose"

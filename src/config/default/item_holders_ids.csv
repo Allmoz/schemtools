@@ -1,0 +1,4 @@
+# Block IDs considered item holders (e.g. copycats)
+# [id]
+create:copycat_panel
+create:copycat_step
